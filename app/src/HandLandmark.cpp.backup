@@ -1,0 +1,117 @@
+#include "HandLandmark.hpp"
+
+#include <fstream>
+#include <iostream>
+#include <vector>
+
+class Logger :
+    public nvinfer1::ILogger
+{
+public:
+
+    void log(
+        Severity severity,
+        const char* msg) noexcept override
+    {
+        if(severity <= Severity::kWARNING)
+        {
+            std::cout
+                << "[TensorRT] "
+                << msg
+                << std::endl;
+        }
+    }
+};
+
+static Logger gLogger;
+
+HandLandmark::HandLandmark()
+    :
+    initialized_(false),
+    runtime_(nullptr),
+    engine_(nullptr),
+    context_(nullptr)
+{
+}
+
+HandLandmark::~HandLandmark()
+{
+    if(context_)
+        context_->destroy();
+
+    if(engine_)
+        engine_->destroy();
+
+    if(runtime_)
+        runtime_->destroy();
+}
+
+bool HandLandmark::initialize(
+    const std::string& engine_path)
+{
+    std::ifstream file(
+        engine_path,
+        std::ios::binary);
+
+    if(!file)
+    {
+        std::cout
+            << "Failed opening engine"
+            << std::endl;
+
+        return false;
+    }
+
+    file.seekg(
+        0,
+        std::ios::end);
+
+    size_t size =
+        file.tellg();
+
+    file.seekg(
+        0,
+        std::ios::beg);
+
+    std::vector<char> buffer(
+        size);
+
+    file.read(
+        buffer.data(),
+        size);
+
+    runtime_ =
+        nvinfer1::createInferRuntime(
+            gLogger);
+
+    if(!runtime_)
+    {
+        return false;
+    }
+
+    engine_ =
+        runtime_->deserializeCudaEngine(
+            buffer.data(),
+            size);
+
+    if(!engine_)
+    {
+        return false;
+    }
+
+    context_ =
+        engine_->createExecutionContext();
+
+    if(!context_)
+    {
+        return false;
+    }
+
+    initialized_ = true;
+
+    std::cout
+        << "Hand landmark engine loaded"
+        << std::endl;
+
+    return true;
+}

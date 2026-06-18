@@ -1,0 +1,16 @@
+build/
+install/
+log/
+logs/
+
+*.o
+*.so
+*.a
+
+*.swp
+*.tmp
+
+.cache/
+
+CMakeCache.txt
+CMakeFiles/
